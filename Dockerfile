@@ -3,8 +3,8 @@ FROM oven/bun:latest AS build
 WORKDIR /app
 
 # Install dependencies first (better layer caching)
-COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile
+COPY package.json bun.lock* ./
+RUN bun install
 
 # Copy source and build
 COPY . .
