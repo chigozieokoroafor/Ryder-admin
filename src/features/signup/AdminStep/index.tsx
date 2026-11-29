@@ -19,8 +19,7 @@ export default function AdminStep({
   setFirstName,
   lastName,
   setLastName,
-  jobTitle: _jobTitle,
-  setJobTitle: _setJobTitle,
+  // jobTitle and setJobTitle are temporarily unused while the Job title field is commented out
   onSuccess,
 }: AdminStepProps) {
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -101,8 +100,8 @@ export default function AdminStep({
           <input
             type="text"
             id="jobTitle"
-            value={_jobTitle}
-            onChange={(e) => _setJobTitle?.(e.target.value)}
+            value={jobTitle}
+            onChange={(e) => setJobTitle?.(e.target.value)}
             disabled={isLoading}
           />
         </div>

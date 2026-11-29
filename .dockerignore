@@ -1,0 +1,18 @@
+node_modules
+dist
+dist-ssr
+.git
+.gitignore
+.vscode
+.idea
+*.log
+.DS_Store
+._*
+
+# Env files are not baked in; pass VITE_API_BASE_URL as a build arg instead
+.env
+.env.*
+!.env.example
+
+Dockerfile
+.dockerignore
