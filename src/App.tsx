@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import './App.css';
 import {
+  clearStoredAuth,
   getStoredEmail,
   getStoredName,
   getStoredToken,
@@ -139,6 +140,17 @@ function App() {
     navigate('/dashboard');
   };
 
+  const handleLogout = () => {
+    clearStoredAuth();
+    setAuthToken('');
+    setEmail('');
+    setPassword('');
+    setExistingAccountName('');
+    setFirstName('');
+    setLastName('');
+    navigate('/login', { replace: true });
+  };
+
   return (
     <Routes>
       <Route
@@ -255,7 +267,7 @@ function App() {
         path="/dashboard"
         element={
           authToken ? (
-            <DashboardLayout firstName={firstName} />
+            <DashboardLayout firstName={firstName} onLogout={handleLogout} />
           ) : (
             <Navigate to="/login" replace />
           )

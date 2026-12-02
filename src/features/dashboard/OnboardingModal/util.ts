@@ -69,3 +69,86 @@ export function checksToCompletedStepIds(checks: OrganizationChecks): number[] {
   if (checks.firstDriver) ids.push(6);
   return ids;
 }
+
+// ---------- Settlement configuration ----------
+
+export interface SettlementConfiguration {
+  uid: string;
+  organizationUid: string;
+  settlementFrequency: string;
+  payoutDay: string;
+  driverSplitPercentage: number;
+  organizationSplitPercentage: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SettlementConfigurationData {
+  isConfigured: boolean;
+  configuration: SettlementConfiguration | null;
+}
+
+export interface SettlementConfigurationResponse {
+  status: string;
+  data: SettlementConfigurationData;
+  message: string;
+}
+
+export const SETTLEMENT_FREQUENCY_OPTIONS: { value: string; label: string }[] = [
+  { value: 'daily', label: 'Daily' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly' },
+];
+
+export const PAYOUT_DAY_OPTIONS: { value: string; label: string }[] = [
+  { value: 'monday', label: 'Monday' },
+  { value: 'tuesday', label: 'Tuesday' },
+  { value: 'wednesday', label: 'Wednesday' },
+  { value: 'thursday', label: 'Thursday' },
+  { value: 'friday', label: 'Friday' },
+];
+
+export function toOptionLabel(value: string): string {
+  return value ? value.charAt(0).toUpperCase() + value.slice(1).toLowerCase() : value;
+}
+
+export async function fetchSettlementConfiguration(): Promise<SettlementConfigurationData> {
+  const response = await apiRequest<SettlementConfigurationResponse>(
+    '/api/organization/settlements/configuration',
+    { method: 'GET' }
+  );
+
+  return {
+    isConfigured: Boolean(response?.data?.isConfigured),
+    configuration: response?.data?.configuration ?? null,
+  };
+}
+
+export interface SaveSettlementConfigurationPayload {
+  settlementFrequency: string;
+  payoutDay: string;
+  driverSplitPercentage: number;
+}
+
+export interface SaveSettlementConfigurationResponse {
+  status: string;
+  data: SettlementConfiguration;
+  message: string;
+}
+
+export async function saveSettlementConfiguration(
+  settlementFrequency: string,
+  payoutDay: string,
+  driverSplitPercentage: number
+): Promise<SaveSettlementConfigurationResponse> {
+  const payload: SaveSettlementConfigurationPayload = {
+    settlementFrequency: toOptionLabel(settlementFrequency),
+    payoutDay: toOptionLabel(payoutDay),
+    driverSplitPercentage,
+  };
+
+  return apiRequest<SaveSettlementConfigurationResponse>(
+    '/api/organization/settlements/configuration',
+    { method: 'PUT', body: payload }
+  );
+}

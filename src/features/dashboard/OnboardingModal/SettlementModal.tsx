@@ -1,39 +1,111 @@
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
+import {
+  fetchSettlementConfiguration,
+  PAYOUT_DAY_OPTIONS,
+  saveSettlementConfiguration,
+  SETTLEMENT_FREQUENCY_OPTIONS,
+  toOptionLabel,
+} from './util';
 
 export interface SettlementModalProps {
   onSave: () => void;
 }
 
+const clampPercentage = (val: number): number => Math.min(100, Math.max(0, val));
+
 export default function SettlementModal({ onSave }: SettlementModalProps) {
-  const [frequency, setFrequency] = useState<string>('Weekly');
-  const [payoutDay, setPayoutDay] = useState<string>('Monday');
+  const [frequency, setFrequency] = useState<string>('weekly');
+  const [payoutDay, setPayoutDay] = useState<string>('monday');
   const [driverPercentage, setDriverPercentage] = useState<number | ''>(60);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string>('');
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [saveError, setSaveError] = useState<string>('');
+
+  useEffect(() => {
+    let ignore = false;
+
+    const loadConfiguration = async () => {
+      setIsLoading(true);
+      setLoadError('');
+      try {
+        const { isConfigured, configuration } = await fetchSettlementConfiguration();
+        if (ignore) return;
+
+        if (isConfigured && configuration) {
+          if (configuration.settlementFrequency) {
+            setFrequency(configuration.settlementFrequency.toLowerCase());
+          }
+          if (configuration.payoutDay) {
+            setPayoutDay(configuration.payoutDay.toLowerCase());
+          }
+          if (typeof configuration.driverSplitPercentage === 'number') {
+            setDriverPercentage(clampPercentage(configuration.driverSplitPercentage));
+          }
+        }
+      } catch (err) {
+        if (ignore) return;
+        setLoadError(
+          err instanceof Error ? err.message : 'Unable to load settlement configuration.'
+        );
+      } finally {
+        if (!ignore) setIsLoading(false);
+      }
+    };
+
+    void loadConfiguration();
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   const numericDriverPct = driverPercentage === '' ? 0 : driverPercentage;
   const orgPercentage = 100 - numericDriverPct;
 
+  // Make sure values returned by the API always have a matching option
+  const frequencyOptions = SETTLEMENT_FREQUENCY_OPTIONS.some((o) => o.value === frequency)
+    ? SETTLEMENT_FREQUENCY_OPTIONS
+    : [...SETTLEMENT_FREQUENCY_OPTIONS, { value: frequency, label: toOptionLabel(frequency) }];
+
+  const payoutDayOptions = PAYOUT_DAY_OPTIONS.some((o) => o.value === payoutDay)
+    ? PAYOUT_DAY_OPTIONS
+    : [...PAYOUT_DAY_OPTIONS, { value: payoutDay, label: toOptionLabel(payoutDay) }];
+
   const handleSliderChange = (e: ChangeEvent<HTMLInputElement>) => {
-    let val = parseInt(e.target.value, 10);
-    if (isNaN(val)) val = 0;
-    if (val > 100) val = 100;
-    if (val < 0) val = 0;
-    setDriverPercentage(val);
+    const val = parseInt(e.target.value, 10);
+    setDriverPercentage(clampPercentage(isNaN(val) ? 0 : val));
   };
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    let val = parseInt(e.target.value, 10);
+    const val = parseInt(e.target.value, 10);
     if (isNaN(val)) {
       setDriverPercentage('');
       return;
     }
-    if (val > 100) val = 100;
-    if (val < 0) val = 0;
-    setDriverPercentage(val);
+    setDriverPercentage(clampPercentage(val));
   };
 
   const handleInputBlur = () => {
     if (driverPercentage === '') setDriverPercentage(0);
   };
+
+  const handleSave = async () => {
+    setSaveError('');
+    setIsSaving(true);
+    try {
+      await saveSettlementConfiguration(frequency, payoutDay, numericDriverPct);
+      onSave();
+    } catch (err) {
+      setSaveError(
+        err instanceof Error ? err.message : 'Unable to save settlement configuration.'
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const isBusy = isLoading || isSaving;
 
   return (
     <div className="modal-overlay">
@@ -46,28 +118,42 @@ export default function SettlementModal({ onSave }: SettlementModalProps) {
         <div className="modal-divider"></div>
 
         <div className="modal-content">
+          {loadError && <p className="form-error" style={{ marginTop: 0 }}>{loadError}</p>}
+
           <div className="config-section">
             <h3 className="section-title">Settlement Cycle</h3>
             <div className="form-row">
               <div className="input-group">
                 <label className="section-label">Settlement Frequency</label>
                 <div className="select-wrapper">
-                  <select value={frequency} onChange={(e) => setFrequency(e.target.value)} className="modal-select">
-                    <option value="Daily">Daily</option>
-                    <option value="Weekly">Weekly</option>
-                    <option value="Monthly">Monthly</option>
+                  <select
+                    value={frequency}
+                    onChange={(e) => setFrequency(e.target.value)}
+                    className="modal-select"
+                    disabled={isBusy}
+                  >
+                    {frequencyOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
               <div className="input-group">
                 <label className="section-label">Payout Day</label>
                 <div className="select-wrapper">
-                  <select value={payoutDay} onChange={(e) => setPayoutDay(e.target.value)} className="modal-select">
-                    <option value="Monday">Monday</option>
-                    <option value="Tuesday">Tuesday</option>
-                    <option value="Wednesday">Wednesday</option>
-                    <option value="Thursday">Thursday</option>
-                    <option value="Friday">Friday</option>
+                  <select
+                    value={payoutDay}
+                    onChange={(e) => setPayoutDay(e.target.value)}
+                    className="modal-select"
+                    disabled={isBusy}
+                  >
+                    {payoutDayOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -90,6 +176,7 @@ export default function SettlementModal({ onSave }: SettlementModalProps) {
                   onChange={handleInputChange}
                   onBlur={handleInputBlur}
                   className="percentage-input"
+                  disabled={isBusy}
                 />
                 <span className="percentage-symbol">%</span>
               </div>
@@ -103,6 +190,7 @@ export default function SettlementModal({ onSave }: SettlementModalProps) {
                 value={numericDriverPct}
                 onChange={handleSliderChange}
                 className="percentage-slider"
+                disabled={isBusy}
                 style={{
                   background: `linear-gradient(to right, #1f4b7a ${numericDriverPct}%, #e5e7eb ${numericDriverPct}%)`,
                 }}
@@ -125,13 +213,17 @@ export default function SettlementModal({ onSave }: SettlementModalProps) {
           </div>
         </div>
 
-        <div className="modal-footer" style={{ marginTop: '1rem' }}>
-          <button className="btn-primary" onClick={onSave}>
-            Save configuration
+        <div className="modal-footer" style={{ marginTop: '1rem', flexDirection: 'column', alignItems: 'flex-end', gap: '0.5rem' }}>
+          {saveError && (
+            <p className="form-error" style={{ margin: 0, alignSelf: 'stretch' }}>
+              {saveError}
+            </p>
+          )}
+          <button className="btn-primary" onClick={handleSave} disabled={isBusy}>
+            {isLoading ? 'Loading...' : isSaving ? 'Saving...' : 'Save configuration'}
           </button>
         </div>
       </div>
     </div>
   );
 }
-

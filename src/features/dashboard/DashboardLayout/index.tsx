@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import '../Dashboard.css';
+import { clearStoredAuth } from '../../../utils/api';
 import OnboardingModal from '../OnboardingModal';
 import {
   areAllChecksComplete,
@@ -12,11 +13,16 @@ import type { DashboardOutletContext } from './util';
 export interface DashboardLayoutProps {
   firstName?: string;
   liveTripsCount?: number;
+  onLogout?: () => void;
 }
 
 type ActiveNav = 'drivers' | 'bus_stops' | 'live_trips' | 'trip_history' | 'routes';
 
-export default function DashboardLayout({ firstName, liveTripsCount = 3 }: DashboardLayoutProps) {
+export default function DashboardLayout({
+  firstName,
+  liveTripsCount = 3,
+  onLogout,
+}: DashboardLayoutProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const [isTripsOpen, setIsTripsOpen] = useState<boolean>(true);
@@ -64,6 +70,15 @@ export default function DashboardLayout({ firstName, liveTripsCount = 3 }: Dashb
   const handleFinishSetupClick = () => {
     setShowOnboardingModal(true);
     void loadChecks(false);
+  };
+
+  const handleLogoutClick = () => {
+    clearStoredAuth();
+    if (onLogout) {
+      onLogout();
+    } else {
+      navigate('/login', { replace: true });
+    }
   };
 
   const isSetupComplete = checks ? areAllChecksComplete(checks) : false;
@@ -229,6 +244,15 @@ export default function DashboardLayout({ firstName, liveTripsCount = 3 }: Dashb
           </svg>
           Settings
         </div>
+
+        <button type="button" className="sidebar-logout" onClick={handleLogoutClick}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
+          Logout
+        </button>
       </aside>
 
       <main className="dashboard-main">

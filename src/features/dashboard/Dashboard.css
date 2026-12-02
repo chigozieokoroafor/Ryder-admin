@@ -1285,3 +1285,251 @@
   font-size: 0.8rem;
 }
 
+
+/* Driver Status Badges & Pagination Controls */
+.driver-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.driver-status-badge.status-active {
+  background-color: #ecfdf5;
+  color: #059669;
+}
+
+.driver-status-badge.status-pending {
+  background-color: #fffbeb;
+  color: #d97706;
+}
+
+.driver-status-badge.status-inactive {
+  background-color: #fef2f2;
+  color: #dc2626;
+}
+
+.driver-status-badge.status-default {
+  background-color: #f3f4f6;
+  color: #4b5563;
+}
+
+.pagination-btn {
+  background: none;
+  border: none;
+  padding: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #6b7280;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.pagination-btn:hover:not(:disabled) {
+  background-color: #f3f4f6;
+  color: #111827;
+}
+
+.pagination-btn:disabled {
+  color: #d1d5db;
+  cursor: not-allowed;
+}
+
+.pagination-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.sidebar-logout {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0.75rem 0.5rem;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  color: #4b5563;
+  font-size: 0.875rem;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.sidebar-logout svg {
+  margin-right: 0.75rem;
+  width: 18px;
+  height: 18px;
+}
+
+.sidebar-logout:hover {
+  background-color: #fee2e2;
+  color: #dc2626;
+}
+
+/* Custom Themed Stop Select Dropdown (Routes) */
+.stop-dropdown {
+  position: relative;
+  margin-bottom: 1.5rem;
+}
+
+.stop-dropdown-label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #111827;
+  margin-bottom: 0.5rem;
+}
+
+.stop-dropdown-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem 0.85rem;
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-family: inherit;
+  color: #9ca3af;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  text-align: left;
+}
+
+.stop-dropdown-trigger.has-value {
+  color: #111827;
+}
+
+.stop-dropdown-trigger:hover {
+  border-color: #d1d5db;
+}
+
+.stop-dropdown-trigger.open,
+.stop-dropdown-trigger:focus-visible {
+  outline: none;
+  border-color: var(--primary-blue);
+  box-shadow: 0 0 0 3px rgba(35, 126, 188, 0.15);
+}
+
+.stop-dropdown-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 0.5rem;
+}
+
+.stop-dropdown-chevron {
+  width: 16px;
+  height: 16px;
+  color: #6b7280;
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.stop-dropdown-chevron.open {
+  transform: rotate(180deg);
+  color: var(--primary-blue);
+}
+
+.stop-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+  z-index: 40;
+  overflow: hidden;
+}
+
+.stop-dropdown-list {
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 0.35rem;
+}
+
+.stop-dropdown-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.75rem;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  font-family: inherit;
+  color: #374151;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.stop-dropdown-option:hover:not(.disabled) {
+  background-color: #f3f4f6;
+  color: #111827;
+}
+
+.stop-dropdown-option.selected {
+  background-color: #eff6ff;
+  color: var(--primary-blue);
+  font-weight: 500;
+}
+
+.stop-dropdown-option.disabled {
+  color: #9ca3af;
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.stop-dropdown-option-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stop-dropdown-check {
+  width: 16px;
+  height: 16px;
+  color: var(--primary-blue);
+  flex-shrink: 0;
+  margin-left: 0.5rem;
+}
+
+.stop-dropdown-status {
+  padding: 0.75rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: #6b7280;
+}
+
+.stop-dropdown-error {
+  color: #ef4444;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.stop-dropdown-retry {
+  background: none;
+  border: 1px solid #d1d5db;
+  border-radius: 5px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #374151;
+  cursor: pointer;
+}
+
+.stop-dropdown-retry:hover {
+  background-color: #f9fafb;
+}
