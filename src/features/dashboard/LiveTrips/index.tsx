@@ -1,23 +1,93 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
+import type { DashboardOutletContext } from '../DashboardLayout/util';
+import TripDetailPanel from '../TripDetailPanel';
+import {
+  DEFAULT_ACTIVE_TRIPS_META,
+  fetchActiveTrips,
+  mergeUniqueTrips,
+  type ActiveTripsMeta,
+  type LiveTrip,
+} from './util';
 
-export interface LiveTrip {
-  id: string;
-  driver: string;
-  departed: string;
-  duration: string;
-  totalStops: string;
-  passengers: string;
-  revenue: string;
-}
+const LIVE_TRIPS_PAGE_LIMIT = 10;
 
 export default function LiveTrips() {
-  const [liveTrips] = useState<LiveTrip[]>([
-    { id: '#1201', driver: 'Famy Goliath', departed: '10:27 AM', duration: '6m', totalStops: '2', passengers: '4', revenue: '₦950' },
-    { id: '#1202', driver: 'Doflamingo Okoroafor', departed: '09:57 AM', duration: '36m', totalStops: '6', passengers: '7', revenue: '₦4,000' },
-    { id: '#1203', driver: 'Astapor Gideon', departed: '09:56 AM', duration: '37m', totalStops: '7', passengers: '10', revenue: '₦7,500' },
-  ]);
+  const context = useOutletContext<DashboardOutletContext | undefined>();
+  const setLiveTripsCount = context?.setLiveTripsCount;
 
+  const [liveTrips, setLiveTrips] = useState<LiveTrip[]>([]);
+  const [meta, setMeta] = useState<ActiveTripsMeta>(DEFAULT_ACTIVE_TRIPS_META);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
+  const [loadMoreError, setLoadMoreError] = useState<string>('');
   const [selectedTrip, setSelectedTrip] = useState<LiveTrip | null>(null);
+
+  const tableContainerRef = useRef<HTMLDivElement | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+
+  const loadFirstPage = useCallback(async () => {
+    setIsLoading(true);
+    setError('');
+    setLoadMoreError('');
+    try {
+      const { trips, meta: nextMeta } = await fetchActiveTrips({
+        page: 1,
+        limit: LIVE_TRIPS_PAGE_LIMIT,
+      });
+      setLiveTrips(trips);
+      setMeta(nextMeta);
+      setLiveTripsCount?.(nextMeta.totalCount);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load live trips.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [setLiveTripsCount]);
+
+  const loadNextPage = useCallback(async () => {
+    if (isLoading || isLoadingMore || meta.isLastPage || !meta.nextPage) return;
+
+    setIsLoadingMore(true);
+    setLoadMoreError('');
+    try {
+      const { trips, meta: nextMeta } = await fetchActiveTrips({
+        page: meta.nextPage,
+        limit: LIVE_TRIPS_PAGE_LIMIT,
+      });
+      setLiveTrips((prev) => mergeUniqueTrips(prev, trips));
+      setMeta(nextMeta);
+      setLiveTripsCount?.(nextMeta.totalCount);
+    } catch (err) {
+      setLoadMoreError(err instanceof Error ? err.message : 'Unable to load more live trips.');
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [isLoading, isLoadingMore, meta.isLastPage, meta.nextPage, setLiveTripsCount]);
+
+  useEffect(() => {
+    void loadFirstPage();
+  }, [loadFirstPage]);
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    const root = tableContainerRef.current;
+    if (!sentinel || meta.isLastPage || !meta.nextPage) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          void loadNextPage();
+        }
+      },
+      { root, rootMargin: '120px' }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [loadNextPage, meta.isLastPage, meta.nextPage, liveTrips.length]);
 
   const getFormattedDate = (): string => {
     const date = new Date();
@@ -31,6 +101,16 @@ export default function LiveTrips() {
     return `${day}, ${dom}${suffix} ${month}, ${year} • ${time}`;
   };
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredTrips = normalizedQuery
+    ? liveTrips.filter(
+        (trip) =>
+          trip.driver.toLowerCase().includes(normalizedQuery) ||
+          trip.displayId.toLowerCase().includes(normalizedQuery) ||
+          trip.sessionUid.toLowerCase().includes(normalizedQuery)
+      )
+    : liveTrips;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', backgroundColor: 'white', position: 'relative' }}>
       {/* Header */}
@@ -39,9 +119,9 @@ export default function LiveTrips() {
           <h1 className="dashboard-title" style={{ margin: 0 }}>
             Live Trips
           </h1>
-          {liveTrips.length > 0 && (
+          {meta.totalCount > 0 && (
             <span className="count-badge" style={{ marginTop: '2px' }}>
-              {liveTrips.length}
+              {meta.totalCount}
             </span>
           )}
         </div>
@@ -68,6 +148,8 @@ export default function LiveTrips() {
               type="text"
               placeholder="Search"
               className="modal-select"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
               style={{ paddingLeft: '36px', border: 'none', fontSize: '0.95rem' }}
             />
           </div>
@@ -75,7 +157,22 @@ export default function LiveTrips() {
       </div>
 
       {/* Content */}
-      {liveTrips.length === 0 ? (
+      {isLoading ? (
+        <div className="empty-state" style={{ flex: 1 }}>
+          <p className="empty-subtitle" style={{ marginBottom: 0 }}>
+            Loading live trips...
+          </p>
+        </div>
+      ) : error ? (
+        <div className="empty-state" style={{ flex: 1 }}>
+          <p className="form-error" style={{ marginTop: 0 }}>
+            {error}
+          </p>
+          <button className="btn-primary" onClick={() => void loadFirstPage()}>
+            Retry
+          </button>
+        </div>
+      ) : liveTrips.length === 0 ? (
         <div className="empty-state" style={{ flex: 1 }}>
           <div className="empty-icon-wrapper" style={{ border: 'none', background: 'transparent', marginBottom: '0.5rem' }}>
             <svg
@@ -97,7 +194,7 @@ export default function LiveTrips() {
           <p className="empty-subtitle">Live trips will appear here as drivers start their route.</p>
         </div>
       ) : (
-        <div style={{ flex: 1, overflowY: 'auto' }}>
+        <div ref={tableContainerRef} style={{ flex: 1, overflowY: 'auto' }}>
           <table className="trips-table">
             <thead>
               <tr>
@@ -111,194 +208,71 @@ export default function LiveTrips() {
               </tr>
             </thead>
             <tbody>
-              {liveTrips.map((trip) => (
-                <tr
-                  key={trip.id}
-                  onClick={() => setSelectedTrip(trip)}
-                  style={{ cursor: 'pointer', backgroundColor: selectedTrip?.id === trip.id ? '#f9fafb' : 'transparent' }}
-                  className="trip-row-hover"
-                >
-                  <td style={{ color: '#6b7280' }}>{trip.id}</td>
-                  <td style={{ fontWeight: 500 }}>{trip.driver}</td>
-                  <td>{trip.departed}</td>
-                  <td className="text-blue">{trip.duration}</td>
-                  <td className="text-blue">{trip.totalStops}</td>
-                  <td className="text-blue">{trip.passengers}</td>
-                  <td className="text-blue">{trip.revenue}</td>
+              {filteredTrips.length === 0 ? (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: 'center', color: '#6b7280', padding: '2rem' }}>
+                    No live trips match "{searchQuery}".
+                  </td>
                 </tr>
-              ))}
+              ) : (
+                filteredTrips.map((trip) => (
+                  <tr
+                    key={trip.sessionUid}
+                    onClick={() => setSelectedTrip(trip)}
+                    style={{
+                      cursor: 'pointer',
+                      backgroundColor:
+                        selectedTrip?.sessionUid === trip.sessionUid ? '#f9fafb' : 'transparent',
+                    }}
+                    className="trip-row-hover"
+                  >
+                    <td style={{ color: '#6b7280' }}>{trip.displayId}</td>
+                    <td style={{ fontWeight: 500 }}>{trip.driver}</td>
+                    <td>{trip.departed}</td>
+                    <td className="text-blue" title={trip.durationString || undefined}>
+                      {trip.duration}
+                    </td>
+                    <td className="text-blue">{trip.totalStops}</td>
+                    <td className="text-blue">{trip.passengers}</td>
+                    <td className="text-blue">{trip.revenue}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
+
+          {/* Infinite scroll sentinel & status */}
+          {!meta.isLastPage && meta.nextPage && (
+            <div ref={loadMoreRef} style={{ padding: '1rem 0', textAlign: 'center' }}>
+              {isLoadingMore ? (
+                <span style={{ fontSize: '0.8rem', color: '#6b7280' }}>Loading more live trips...</span>
+              ) : loadMoreError ? (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
+                  <span className="form-error" style={{ margin: 0 }}>{loadMoreError}</span>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    onClick={() => void loadNextPage()}
+                    style={{ color: '#111827', cursor: 'pointer' }}
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          )}
         </div>
       )}
 
       {/* Side Panel Overlay */}
       {selectedTrip && (
-        <div className="side-panel-overlay" onClick={() => setSelectedTrip(null)}>
-          <div className="side-panel" onClick={(e) => e.stopPropagation()}>
-            <div className="side-panel-header">
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem' }}>
-                  <h2 style={{ margin: 0, fontSize: '1.1rem', color: '#111827' }}>
-                    Trip {selectedTrip.id.replace('#', '#T')}
-                  </h2>
-                  <span className="live-badge">
-                    <span className="live-dot"></span> Live
-                  </span>
-                </div>
-                <p style={{ margin: 0, fontSize: '0.85rem', color: '#6b7280' }}>{selectedTrip.driver}</p>
-              </div>
-              <button className="icon-btn" onClick={() => setSelectedTrip(null)}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-              </button>
-            </div>
-
-            <div className="side-panel-content">
-              <div className="trip-timeline">
-                <div className="timeline-start-node">
-                  <div className="node-circle blue-hollow"></div>
-                  <span className="node-time">09:57am</span>
-                </div>
-
-                <div className="timeline-items">
-                  <div className="timeline-line"></div>
-
-                  <div className="timeline-item">
-                    <div className="timeline-icon-wrap">
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="#9ca3af"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        style={{ width: '12px', height: '12px' }}
-                      >
-                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                        <circle cx="12" cy="10" r="3"></circle>
-                      </svg>
-                    </div>
-                    <div className="timeline-details">
-                      <div className="timeline-title">
-                        SUB Bus Stop <span className="timeline-time">(09:57am)</span>
-                      </div>
-                      <div className="timeline-stats">
-                        <span className="stat-green">↑ 13 passengers boarded</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="timeline-item">
-                    <div className="timeline-icon-wrap">
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="#9ca3af"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        style={{ width: '12px', height: '12px' }}
-                      >
-                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                        <circle cx="12" cy="10" r="3"></circle>
-                      </svg>
-                    </div>
-                    <div className="timeline-details">
-                      <div className="timeline-title">
-                        Fajuyi Hall Bus Stop <span className="timeline-time">(10:13am)</span>
-                      </div>
-                      <div className="timeline-stats">
-                        <span className="stat-green">↑ 4 passengers boarded</span>
-                        <span className="stat-red">↓ 7 passenger exited</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="timeline-item">
-                    <div className="timeline-icon-wrap bg-white">
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="#111827"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        style={{ width: '14px', height: '14px' }}
-                      >
-                        <rect x="3" y="4" width="18" height="14" rx="2"></rect>
-                        <line x1="3" y1="10" x2="21" y2="10"></line>
-                        <circle cx="7" cy="15" r="1"></circle>
-                        <circle cx="17" cy="15" r="1"></circle>
-                      </svg>
-                    </div>
-                    <div className="timeline-details">
-                      <div className="timeline-title font-semibold text-black">
-                        Moremi Hall Bus Stop <span className="timeline-time text-black">(10:25am)</span>
-                      </div>
-                      <div className="timeline-stats">
-                        <span className="stat-red">↓ 3 passenger exited</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="revenue-card">
-                <div className="revenue-header">
-                  <span className="revenue-label">Revenue Generated</span>
-                  <span className="currency-symbol">₦</span>
-                </div>
-                <div className="revenue-total">+{selectedTrip.revenue}</div>
-
-                <div className="revenue-divider"></div>
-
-                <div className="revenue-breakdown-title">Revenue Breakdown</div>
-
-                <div className="revenue-row">
-                  <span>Total fare paid</span>
-                  <span className="font-medium text-black">₦4,200</span>
-                </div>
-
-                <div className="revenue-row">
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', position: 'relative' }} className="service-fee-label">
-                    RIYDER service fee
-                    <div className="tooltip-container">
-                      <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="#9ca3af"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        style={{ width: '12px', height: '12px', cursor: 'pointer' }}
-                      >
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <line x1="12" y1="16" x2="12" y2="12"></line>
-                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                      </svg>
-                      <div className="fee-tooltip">
-                        All fares are subject to a RIYDER service fee of 5%, deducted at the point of collection.
-                      </div>
-                    </div>
-                  </span>
-                  <span className="font-medium text-black">- ₦200</span>
-                </div>
-
-                <div className="revenue-divider-thick"></div>
-
-                <div className="revenue-row net-revenue">
-                  <span>Net revenue</span>
-                  <span>{selectedTrip.revenue}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <TripDetailPanel
+          sessionUid={selectedTrip.sessionUid}
+          fallbackDisplayId={selectedTrip.displayId}
+          fallbackDriver={selectedTrip.driver}
+          onClose={() => setSelectedTrip(null)}
+        />
       )}
     </div>
   );
 }
-

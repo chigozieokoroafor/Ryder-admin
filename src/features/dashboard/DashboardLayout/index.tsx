@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import '../Dashboard.css';
 import { clearStoredAuth } from '../../../utils/api';
+import { fetchActiveTrips } from '../LiveTrips/util';
 import OnboardingModal from '../OnboardingModal';
 import {
   areAllChecksComplete,
@@ -20,7 +21,7 @@ type ActiveNav = 'drivers' | 'bus_stops' | 'live_trips' | 'trip_history' | 'rout
 
 export default function DashboardLayout({
   firstName,
-  liveTripsCount = 3,
+  liveTripsCount: initialLiveTripsCount = 0,
   onLogout,
 }: DashboardLayoutProps) {
   const navigate = useNavigate();
@@ -28,6 +29,7 @@ export default function DashboardLayout({
   const [isTripsOpen, setIsTripsOpen] = useState<boolean>(true);
   const [checks, setChecks] = useState<OrganizationChecks | null>(null);
   const [showOnboardingModal, setShowOnboardingModal] = useState<boolean>(false);
+  const [liveTripsCount, setLiveTripsCount] = useState<number>(initialLiveTripsCount);
 
   const loadChecks = useCallback(async (openIfIncomplete = false) => {
     try {
@@ -45,6 +47,9 @@ export default function DashboardLayout({
 
   useEffect(() => {
     void loadChecks(true);
+    void fetchActiveTrips({ page: 1, limit: 1 })
+      .then(({ meta }) => setLiveTripsCount(meta.totalCount))
+      .catch(() => {});
   }, [loadChecks]);
 
   const path = location.pathname;
@@ -83,10 +88,14 @@ export default function DashboardLayout({
 
   const isSetupComplete = checks ? areAllChecksComplete(checks) : false;
 
-  const outletContext: DashboardOutletContext = {
-    checks,
-    refreshChecks: () => loadChecks(false),
-  };
+  const outletContext = useMemo<DashboardOutletContext>(
+    () => ({
+      checks,
+      refreshChecks: () => loadChecks(false),
+      setLiveTripsCount,
+    }),
+    [checks, loadChecks]
+  );
 
   return (
     <div className="dashboard-layout">

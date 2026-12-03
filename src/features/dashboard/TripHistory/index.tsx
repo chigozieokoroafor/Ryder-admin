@@ -1,34 +1,111 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import TripDetailPanel from '../TripDetailPanel';
+import {
+  DEFAULT_ENDED_TRIPS_META,
+  fetchEndedTrips,
+  mergeUniqueEndedTrips,
+  type EndedTripsMeta,
+  type HistoryTrip,
+} from './util';
 
-export interface HistoryTrip {
-  id: string;
-  date: string;
-  driver: string;
-  duration: string;
-  totalStops: string;
-  passengers: string;
-  revenue: string;
-}
+const ENDED_TRIPS_PAGE_LIMIT = 10;
 
 export default function TripHistory() {
-  const [historyTrips] = useState<HistoryTrip[]>([
-    { id: '#1201', date: 'June 03', driver: 'Famy Goliath', duration: '6m', totalStops: '2', passengers: '4', revenue: '₦950' },
-    { id: '#1202', date: 'June 02', driver: 'Doflamingo Okoroafor', duration: '36m', totalStops: '6', passengers: '7', revenue: '₦4,000' },
-    { id: '#1203', date: 'June 02', driver: 'Astapor Gideon', duration: '37m', totalStops: '7', passengers: '10', revenue: '₦7,500' },
-    { id: '#1204', date: 'June 02', driver: 'Mila Hartmann', duration: '38m', totalStops: '5', passengers: '8', revenue: '₦5,200' },
-    { id: '#1205', date: 'June 02', driver: 'Ravi Chandrasekar', duration: '39m', totalStops: '8', passengers: '12', revenue: '₦9,100' },
-    { id: '#1206', date: 'June 02', driver: 'Sofia Alvarez', duration: '40m', totalStops: '6', passengers: '9', revenue: '₦6,300' },
-    { id: '#1207', date: 'June 02', driver: 'Kenji Takahashi', duration: '41m', totalStops: '7', passengers: '11', revenue: '₦8,000' },
-    { id: '#1208', date: 'June 02', driver: 'Amina Yusuf', duration: '42m', totalStops: '4', passengers: '5', revenue: '₦3,700' },
-    { id: '#1209', date: 'June 02', driver: "Liam O'Connor", duration: '43m', totalStops: '9', passengers: '13', revenue: '₦10,500' },
-    { id: '#1210', date: 'June 02', driver: 'Zara Petrova', duration: '44m', totalStops: '6', passengers: '7', revenue: '₦5,800' },
-  ]);
+  const [historyTrips, setHistoryTrips] = useState<HistoryTrip[]>([]);
+  const [meta, setMeta] = useState<EndedTripsMeta>(DEFAULT_ENDED_TRIPS_META);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
+  const [loadMoreError, setLoadMoreError] = useState<string>('');
+  const [selectedTrip, setSelectedTrip] = useState<HistoryTrip | null>(null);
 
-  const totalTrips = historyTrips.length === 0 ? 0 : 50;
-  const totalRevenue = historyTrips.length === 0 ? '₦0' : '₦748,000';
+  const tableContainerRef = useRef<HTMLDivElement | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+
+  const loadFirstPage = useCallback(async () => {
+    setIsLoading(true);
+    setError('');
+    setLoadMoreError('');
+    try {
+      const { trips, meta: nextMeta } = await fetchEndedTrips({
+        page: 1,
+        limit: ENDED_TRIPS_PAGE_LIMIT,
+      });
+      setHistoryTrips(trips);
+      setMeta(nextMeta);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to load trip history.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const loadNextPage = useCallback(async () => {
+    if (isLoading || isLoadingMore || meta.isLastPage || !meta.nextPage) return;
+
+    setIsLoadingMore(true);
+    setLoadMoreError('');
+    try {
+      const { trips, meta: nextMeta } = await fetchEndedTrips({
+        page: meta.nextPage,
+        limit: ENDED_TRIPS_PAGE_LIMIT,
+      });
+      setHistoryTrips((prev) => mergeUniqueEndedTrips(prev, trips));
+      setMeta(nextMeta);
+    } catch (err) {
+      setLoadMoreError(err instanceof Error ? err.message : 'Unable to load more trips.');
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [isLoading, isLoadingMore, meta.isLastPage, meta.nextPage]);
+
+  useEffect(() => {
+    void loadFirstPage();
+  }, [loadFirstPage]);
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    const root = tableContainerRef.current;
+    if (!sentinel || meta.isLastPage || !meta.nextPage) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          void loadNextPage();
+        }
+      },
+      { root, rootMargin: '120px' }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [loadNextPage, meta.isLastPage, meta.nextPage, historyTrips.length]);
+
+  const totalTrips = meta.totalCount;
+  const hasRevenueData = historyTrips.some((t) => t.revenueAmount !== null);
+  const totalRevenue =
+    historyTrips.length === 0
+      ? '₦0'
+      : hasRevenueData
+        ? `₦${historyTrips
+            .reduce((sum, t) => sum + (t.revenueAmount ?? 0), 0)
+            .toLocaleString()}`
+        : '₦0';
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredTrips = normalizedQuery
+    ? historyTrips.filter(
+        (trip) =>
+          trip.driver.toLowerCase().includes(normalizedQuery) ||
+          trip.displayId.toLowerCase().includes(normalizedQuery) ||
+          trip.sessionUid.toLowerCase().includes(normalizedQuery) ||
+          trip.date.toLowerCase().includes(normalizedQuery)
+      )
+    : historyTrips;
 
   return (
-    <div style={{ height: '100%', width: '100%' }}>
+    <div style={{ height: '100%', width: '100%', position: 'relative' }}>
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', width: '100%', backgroundColor: 'white' }}>
         {/* Header */}
         <div className="dashboard-header" style={{ justifyContent: 'space-between', borderBottom: 'none', paddingBottom: '0.5rem' }}>
@@ -90,6 +167,8 @@ export default function TripHistory() {
                 type="text"
                 placeholder="Search"
                 className="modal-select"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 style={{ paddingLeft: '36px', border: 'none', fontSize: '0.95rem' }}
               />
             </div>
@@ -112,7 +191,22 @@ export default function TripHistory() {
         </div>
 
         {/* Content */}
-        {historyTrips.length === 0 ? (
+        {isLoading ? (
+          <div className="empty-state" style={{ flex: 1 }}>
+            <p className="empty-subtitle" style={{ marginBottom: 0 }}>
+              Loading trip history...
+            </p>
+          </div>
+        ) : error ? (
+          <div className="empty-state" style={{ flex: 1 }}>
+            <p className="form-error" style={{ marginTop: 0 }}>
+              {error}
+            </p>
+            <button className="btn-primary" onClick={() => void loadFirstPage()}>
+              Retry
+            </button>
+          </div>
+        ) : historyTrips.length === 0 ? (
           <div className="empty-state" style={{ flex: 1 }}>
             <div className="empty-icon-wrapper" style={{ border: 'none', background: 'transparent', marginBottom: '0.5rem' }}>
               <svg viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: '64px', height: '64px' }}>
@@ -128,7 +222,7 @@ export default function TripHistory() {
             </p>
           </div>
         ) : (
-          <div style={{ flex: 1, overflowY: 'auto' }}>
+          <div ref={tableContainerRef} style={{ flex: 1, overflowY: 'auto' }}>
             <table className="trips-table">
               <thead>
                 <tr>
@@ -147,43 +241,69 @@ export default function TripHistory() {
                 </tr>
               </thead>
               <tbody>
-                {historyTrips.map((trip) => (
-                  <tr key={trip.id} className="trip-row-hover">
-                    <td style={{ color: '#6b7280' }}>{trip.id}</td>
-                    <td>{trip.date}</td>
-                    <td style={{ fontWeight: 500 }}>{trip.driver}</td>
-                    <td>{trip.duration}</td>
-                    <td>{trip.totalStops}</td>
-                    <td>{trip.passengers}</td>
-                    <td style={{ fontWeight: 500 }}>{trip.revenue}</td>
+                {filteredTrips.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} style={{ textAlign: 'center', color: '#6b7280', padding: '2rem' }}>
+                      No trips match "{searchQuery}".
+                    </td>
                   </tr>
-                ))}
+                ) : (
+                  filteredTrips.map((trip) => (
+                    <tr
+                      key={trip.sessionUid}
+                      className="trip-row-hover"
+                      onClick={() => setSelectedTrip(trip)}
+                      style={{
+                        cursor: 'pointer',
+                        backgroundColor:
+                          selectedTrip?.sessionUid === trip.sessionUid ? '#f9fafb' : 'transparent',
+                      }}
+                    >
+                      <td style={{ color: '#6b7280' }}>{trip.displayId}</td>
+                      <td>{trip.date}</td>
+                      <td style={{ fontWeight: 500 }}>{trip.driver}</td>
+                      <td title={trip.durationString || undefined}>{trip.duration}</td>
+                      <td>{trip.totalStops}</td>
+                      <td>{trip.passengers}</td>
+                      <td style={{ fontWeight: 500 }}>{trip.revenue}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
 
-            <div className="table-pagination">
-              <span>Showing 1-10 of 50</span>
-              <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="#d1d5db" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: '14px', height: '14px', cursor: 'not-allowed' }}>
-                  <polyline points="11 17 6 12 11 7"></polyline>
-                  <polyline points="18 17 13 12 18 7"></polyline>
-                </svg>
-                <svg viewBox="0 0 24 24" fill="none" stroke="#d1d5db" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: '14px', height: '14px', cursor: 'not-allowed' }}>
-                  <polyline points="15 18 9 12 15 6"></polyline>
-                </svg>
-                <svg viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: '14px', height: '14px', cursor: 'pointer' }}>
-                  <polyline points="9 18 15 12 9 6"></polyline>
-                </svg>
-                <svg viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ width: '14px', height: '14px', cursor: 'pointer' }}>
-                  <polyline points="13 17 18 12 13 7"></polyline>
-                  <polyline points="6 17 11 12 6 7"></polyline>
-                </svg>
+            {/* Infinite scroll sentinel & status */}
+            {!meta.isLastPage && meta.nextPage && (
+              <div ref={loadMoreRef} style={{ padding: '1rem 0', textAlign: 'center' }}>
+                {isLoadingMore ? (
+                  <span style={{ fontSize: '0.8rem', color: '#6b7280' }}>Loading more trips...</span>
+                ) : loadMoreError ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
+                    <span className="form-error" style={{ margin: 0 }}>{loadMoreError}</span>
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      onClick={() => void loadNextPage()}
+                      style={{ color: '#111827', cursor: 'pointer' }}
+                    >
+                      Retry
+                    </button>
+                  </div>
+                ) : null}
               </div>
-            </div>
+            )}
           </div>
         )}
       </div>
+
+      {selectedTrip && (
+        <TripDetailPanel
+          sessionUid={selectedTrip.sessionUid}
+          fallbackDisplayId={selectedTrip.displayId}
+          fallbackDriver={selectedTrip.driver}
+          onClose={() => setSelectedTrip(null)}
+        />
+      )}
     </div>
   );
 }
-
