@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import type { DashboardOutletContext } from '../DashboardLayout/util';
+import AddDriverModal from './AddDriverModal';
 import {
+  createOrganizationDriver,
   DEFAULT_RIDER_META,
   fetchRidersList,
   formatDriverJoinedDate,
   getDriverStatusClass,
+  type AddDriverFormValues,
   type Rider,
   type RiderListMeta,
 } from './util';
@@ -22,6 +25,7 @@ export default function DriversEmptyState() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>('');
+  const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
 
   const loadRiders = useCallback(async (targetPage: number) => {
     setIsLoading(true);
@@ -40,6 +44,13 @@ export default function DriversEmptyState() {
   useEffect(() => {
     void loadRiders(page);
   }, [loadRiders, page]);
+
+  const handleAddDriver = async (values: AddDriverFormValues) => {
+    await createOrganizationDriver(values);
+    setPage(1);
+    await loadRiders(1);
+    void context?.refreshChecks();
+  };
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredRiders = normalizedQuery
@@ -66,8 +77,10 @@ export default function DriversEmptyState() {
           )}
         </div>
         <button
+          type="button"
           className={canAddDrivers ? 'btn-primary' : 'btn-outline'}
           disabled={!canAddDrivers}
+          onClick={() => setIsAddModalOpen(true)}
           style={canAddDrivers ? { display: 'flex', alignItems: 'center', gap: '0.35rem' } : undefined}
         >
           <svg
@@ -146,8 +159,10 @@ export default function DriversEmptyState() {
 
           <div className="btn-wrapper">
             <button
+              type="button"
               className={canAddDrivers ? 'btn-primary' : 'btn-disabled-solid'}
               disabled={!canAddDrivers}
+              onClick={() => setIsAddModalOpen(true)}
               style={canAddDrivers ? { display: 'flex', alignItems: 'center', gap: '0.35rem' } : undefined}
             >
               <svg
@@ -262,6 +277,13 @@ export default function DriversEmptyState() {
             </div>
           </div>
         </div>
+      )}
+
+      {isAddModalOpen && (
+        <AddDriverModal
+          onClose={() => setIsAddModalOpen(false)}
+          onSubmit={handleAddDriver}
+        />
       )}
     </div>
   );

@@ -65,14 +65,58 @@ export function formatDriverJoinedDate(isoDate: string): string {
 
 export function getDriverStatusClass(status: string): string {
   const normalized = (status || '').toLowerCase();
-  if (normalized.includes('active') || normalized.includes('verified')) {
+  if (
+    normalized.includes('active') ||
+    normalized.includes('verified') ||
+    normalized.includes('approved')
+  ) {
     return 'driver-status-badge status-active';
   }
   if (normalized.includes('pending')) {
     return 'driver-status-badge status-pending';
   }
-  if (normalized.includes('suspend') || normalized.includes('inactive') || normalized.includes('reject')) {
+  if (
+    normalized.includes('suspend') ||
+    normalized.includes('inactive') ||
+    normalized.includes('reject') ||
+    normalized.includes('banned')
+  ) {
     return 'driver-status-badge status-inactive';
   }
   return 'driver-status-badge status-default';
+}
+
+export interface AddDriverFormValues {
+  firstName: string;
+  lastName: string;
+  email: string;
+}
+
+export interface CreatedDriverData {
+  uid: string;
+  name: string;
+  email: string;
+  userType: string;
+  status: string;
+  driverCode: string;
+  createdAt: string;
+}
+
+export interface CreateDriverResponse {
+  status: string;
+  data: CreatedDriverData;
+  message: string;
+}
+
+export async function createOrganizationDriver(
+  values: AddDriverFormValues
+): Promise<CreateDriverResponse> {
+  return apiRequest<CreateDriverResponse>('/api/organization/rider/create', {
+    method: 'POST',
+    body: {
+      firstName: values.firstName.trim(),
+      lastName: values.lastName.trim(),
+      email: values.email.trim(),
+    },
+  });
 }
