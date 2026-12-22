@@ -152,3 +152,104 @@ export async function saveSettlementConfiguration(
     { method: 'PUT', body: payload }
   );
 }
+
+// ---------- Banks list ----------
+
+export interface BankItem {
+  name: string;
+  bankCode: string;
+}
+
+export interface BanksListResponse {
+  status: string;
+  data: {
+    banks: BankItem[];
+  };
+  message: string;
+}
+
+export async function fetchBanksList(): Promise<BankItem[]> {
+  const response = await apiRequest<BanksListResponse>('/api/wallet/banks/list', {
+    method: 'GET',
+  });
+
+  const rawBanks = Array.isArray(response?.data?.banks) ? response.data.banks : [];
+
+  // Deduplicate exact (bankCode + normalized name) duplicates returned by the API
+  const seen = new Set<string>();
+  const uniqueBanks: BankItem[] = [];
+  for (const bank of rawBanks) {
+    const cleanName = (bank.name || '').trim();
+    const cleanCode = (bank.bankCode || '').trim();
+    if (!cleanName || !cleanCode) continue;
+    const key = `${cleanCode}::${cleanName.toLowerCase()}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      uniqueBanks.push({ name: cleanName, bankCode: cleanCode });
+    }
+  }
+
+  return uniqueBanks;
+}
+
+// ---------- Resolve bank account ----------
+
+export interface ResolveBankAccountPayload {
+  bank_code: string;
+  account_number: string;
+}
+
+export interface ResolvedBankAccountData {
+  account_number: string;
+  account_name: string;
+  bank_id: number;
+}
+
+export interface ResolveBankAccountResponse {
+  status: string;
+  data: ResolvedBankAccountData;
+  message: string;
+}
+
+export async function resolveBankAccount(
+  bankCode: string,
+  accountNumber: string
+): Promise<ResolvedBankAccountData> {
+  const payload: ResolveBankAccountPayload = {
+    bank_code: bankCode.trim(),
+    account_number: accountNumber.trim(),
+  };
+
+  const response = await apiRequest<ResolveBankAccountResponse>(
+    '/api/wallet/banks/resolve-account',
+    {
+      method: 'POST',
+      body: payload,
+    }
+  );
+
+  return response.data;
+}
+
+// ---------- Save bank account ----------
+
+export interface SaveBankAccountResponse {
+  status: string;
+  data: Record<string, unknown>;
+  message: string;
+}
+
+export async function saveBankAccount(
+  bankCode: string,
+  accountNumber: string
+): Promise<SaveBankAccountResponse> {
+  const payload: ResolveBankAccountPayload = {
+    bank_code: bankCode.trim(),
+    account_number: accountNumber.trim(),
+  };
+
+  return apiRequest<SaveBankAccountResponse>('/api/wallet/banks/add', {
+    method: 'PUT',
+    body: payload,
+  });
+}

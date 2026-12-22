@@ -1533,3 +1533,26 @@
 .stop-dropdown-retry:hover {
   background-color: #f9fafb;
 }
+
+/* Search input inside Bank dropdown */
+.bank-dropdown-search-wrap {
+  padding: 0.5rem;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.bank-dropdown-search {
+  width: 100%;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-family: inherit;
+  color: #111827;
+  outline: none;
+  background-color: #f9fafb;
+}
+
+.bank-dropdown-search:focus {
+  border-color: var(--primary-blue);
+  background-color: #ffffff;
+}
