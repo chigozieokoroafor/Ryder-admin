@@ -72,8 +72,11 @@ export function getDriverStatusClass(status: string): string {
   ) {
     return 'driver-status-badge status-active';
   }
-  if (normalized.includes('pending')) {
+  if (normalized.includes('pending') || normalized.includes('awaiting')) {
     return 'driver-status-badge status-pending';
+  }
+  if (normalized.includes('deactivate')) {
+    return 'driver-status-badge status-default';
   }
   if (
     normalized.includes('suspend') ||
@@ -84,6 +87,53 @@ export function getDriverStatusClass(status: string): string {
     return 'driver-status-badge status-inactive';
   }
   return 'driver-status-badge status-default';
+}
+
+export type DriverActionType = 'approve' | 'reject' | 'ban' | 'reinstate' | 'deactivate';
+
+export interface DriverMenuAction {
+  type: DriverActionType;
+  label: string;
+  tone: 'default' | 'danger';
+  disabled?: boolean;
+}
+
+export function getDriverMenuActions(status: string): DriverMenuAction[] {
+  const normalized = (status || '').toLowerCase();
+
+  if (normalized.includes('deactivat')) {
+    return [
+      { type: 'ban', label: 'Ban driver', tone: 'default', disabled: true },
+      { type: 'deactivate', label: 'Deactivate account', tone: 'default', disabled: true },
+    ];
+  }
+
+  if (normalized.includes('ban')) {
+    return [
+      { type: 'reinstate', label: 'Reinstate driver', tone: 'default' },
+      { type: 'deactivate', label: 'Deactivate account', tone: 'danger' },
+    ];
+  }
+
+  if (normalized.includes('reject')) {
+    return [
+      { type: 'approve', label: 'Approve', tone: 'default' },
+    ];
+  }
+
+  if (normalized.includes('awaiting') || normalized.includes('pending')) {
+    return [
+      { type: 'approve', label: 'Approve', tone: 'default' },
+      { type: 'reject', label: 'Reject', tone: 'danger' },
+      { type: 'ban', label: 'Ban driver', tone: 'default' },
+      { type: 'deactivate', label: 'Deactivate account', tone: 'danger' },
+    ];
+  }
+
+  return [
+    { type: 'ban', label: 'Ban driver', tone: 'default' },
+    { type: 'deactivate', label: 'Deactivate account', tone: 'danger' },
+  ];
 }
 
 export interface AddDriverFormValues {
@@ -118,5 +168,42 @@ export async function createOrganizationDriver(
       lastName: values.lastName.trim(),
       email: values.email.trim(),
     },
+  });
+}
+
+export type DriverStatusAction = 'approved' | 'rejected' | 'banned' | 'deactivated';
+
+export const DRIVER_ACTION_PAYLOAD_MAP: Record<DriverActionType, DriverStatusAction> = {
+  approve: 'approved',
+  reinstate: 'approved',
+  reject: 'rejected',
+  ban: 'banned',
+  deactivate: 'deactivated',
+};
+
+export interface ApproveDriverPayload {
+  driverId: string;
+  action: DriverStatusAction;
+}
+
+export interface ApproveDriverResponse {
+  status?: string;
+  msg?: string;
+  message?: string;
+  data?: Record<string, unknown>;
+}
+
+export async function reviewDriverProfile(
+  driverId: string,
+  action: DriverStatusAction
+): Promise<ApproveDriverResponse> {
+  const payload: ApproveDriverPayload = {
+    driverId,
+    action,
+  };
+
+  return apiRequest<ApproveDriverResponse>('/api/organization/rider/approve', {
+    method: 'POST',
+    body: payload,
   });
 }

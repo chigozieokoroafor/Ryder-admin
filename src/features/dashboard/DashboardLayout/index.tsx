@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import '../Dashboard.css';
 import { clearStoredAuth } from '../../../utils/api';
+import RiyderLogo from '../../../components/RiyderLogo';
 import { fetchActiveTrips } from '../LiveTrips/util';
 import OnboardingModal from '../OnboardingModal';
 import {
@@ -112,8 +113,8 @@ export default function DashboardLayout({
       <aside className="sidebar">
         <div className="sidebar-header">
           <div className="sidebar-logo">
-            riyder
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <RiyderLogo variant="blue" height={24} />
+            <svg className="sidebar-logo-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
           </div>

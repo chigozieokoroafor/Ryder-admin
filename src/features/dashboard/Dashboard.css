@@ -36,8 +36,8 @@
   cursor: pointer;
 }
 
-.sidebar-logo svg {
-  margin-left: 0.25rem;
+.sidebar-logo-chevron {
+  margin-left: 0.35rem;
   width: 18px;
   height: 18px;
   color: #4b5563;
@@ -1555,4 +1555,95 @@
 .bank-dropdown-search:focus {
   border-color: var(--primary-blue);
   background-color: #ffffff;
+}
+
+/* Driver Row Actions Menu */
+.driver-actions-wrap {
+  position: relative;
+  display: inline-flex;
+  justify-content: flex-end;
+}
+
+.driver-actions-trigger {
+  background: none;
+  border: none;
+  color: #4b5563;
+  cursor: pointer;
+  padding: 0.35rem;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.driver-actions-trigger:hover {
+  background-color: #f3f4f6;
+  color: #111827;
+}
+
+.driver-actions-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 210px;
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+  z-index: 40;
+  overflow: hidden;
+}
+
+.driver-action-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+  background: #ffffff;
+  border: none;
+  border-bottom: 1px solid #f3f4f6;
+  font-size: 0.875rem;
+  font-weight: 400;
+  font-family: inherit;
+  color: #111827;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.12s ease;
+}
+
+.driver-action-item:last-child {
+  border-bottom: none;
+}
+
+.driver-action-item:hover:not(:disabled) {
+  background-color: #f9fafb;
+}
+
+.driver-action-item.danger {
+  color: #ef4444;
+}
+
+.driver-action-item.danger:hover:not(:disabled) {
+  background-color: #fef2f2;
+}
+
+.driver-action-item:disabled {
+  color: #9ca3af;
+  cursor: not-allowed;
+}
+
+.driver-action-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.driver-action-icon svg {
+  width: 16px;
+  height: 16px;
 }

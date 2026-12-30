@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { ReactNode } from 'react';
+import RiyderLogo from './RiyderLogo';
 
 export interface AuthLayoutProps {
   children: ReactNode;
@@ -22,7 +23,7 @@ export default function AuthLayout({
     <div className="layout">
       <header className="navbar">
         <div className="logo">
-          <span className="logo-text">riyder</span>
+          <RiyderLogo className="navbar-logo-img" height={28} />
         </div>
         {showLoginLink && (
           <div className="nav-right">

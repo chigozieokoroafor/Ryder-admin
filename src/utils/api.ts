@@ -10,6 +10,9 @@ const NAME_STORAGE_KEY = 'riyder_account_name';
 type UnauthorizedHandler = () => void;
 let unauthorizedHandler: UnauthorizedHandler | null = null;
 
+// Deduplicates identical concurrent GET requests (e.g., React StrictMode double-mount in dev)
+const inFlightGetRequests = new Map<string, Promise<unknown>>();
+
 export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
   unauthorizedHandler = handler;
 }
@@ -101,40 +104,61 @@ export async function apiRequest<T = Record<string, unknown>>(
     config.body = JSON.stringify(body);
   }
 
-  const response = await fetch(`${API_BASE_URL}${normalizedEndpoint}`, config);
+  const url = `${API_BASE_URL}${normalizedEndpoint}`;
+  const dedupeKey = method === 'GET' ? `${url}::${resolvedToken}` : null;
 
-  let data: Record<string, unknown> | null = null;
-  if (response.status !== 204) {
-    const contentType = response.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      data = (await response.json()) as Record<string, unknown>;
-    } else {
-      const text = await response.text();
-      try {
-        data = text ? (JSON.parse(text) as Record<string, unknown>) : null;
-      } catch {
-        data = { message: text };
-      }
-    }
+  if (dedupeKey && inFlightGetRequests.has(dedupeKey)) {
+    return inFlightGetRequests.get(dedupeKey) as Promise<T>;
   }
 
-  if (!response.ok) {
-    if (response.status === 401 && normalizedEndpoint !== '/api/auth/sign-in') {
-      setStoredToken('');
-      if (unauthorizedHandler) {
-        unauthorizedHandler();
-      } else {
-        window.location.replace('/login');
+  const requestPromise = (async (): Promise<T> => {
+    try {
+      const response = await fetch(url, config);
+
+      let data: Record<string, unknown> | null = null;
+      if (response.status !== 204) {
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          data = (await response.json()) as Record<string, unknown>;
+        } else {
+          const text = await response.text();
+          try {
+            data = text ? (JSON.parse(text) as Record<string, unknown>) : null;
+          } catch {
+            data = { message: text };
+          }
+        }
+      }
+
+      if (!response.ok) {
+        if (response.status === 401 && normalizedEndpoint !== '/api/auth/sign-in') {
+          setStoredToken('');
+          if (unauthorizedHandler) {
+            unauthorizedHandler();
+          } else {
+            window.location.replace('/login');
+          }
+        }
+
+        const errorMessage =
+          (typeof data?.message === 'string' && data.message) ||
+          (typeof data?.msg === 'string' && data.msg) ||
+          (typeof data?.error === 'string' && data.error) ||
+          `Request failed with status ${response.status}`;
+        throw new ApiError(errorMessage, response.status, data);
+      }
+
+      return data as T;
+    } finally {
+      if (dedupeKey) {
+        inFlightGetRequests.delete(dedupeKey);
       }
     }
+  })();
 
-    const errorMessage =
-      (typeof data?.message === 'string' && data.message) ||
-      (typeof data?.msg === 'string' && data.msg) ||
-      (typeof data?.error === 'string' && data.error) ||
-      `Request failed with status ${response.status}`;
-    throw new ApiError(errorMessage, response.status, data);
+  if (dedupeKey) {
+    inFlightGetRequests.set(dedupeKey, requestPromise);
   }
 
-  return data as T;
+  return requestPromise;
 }

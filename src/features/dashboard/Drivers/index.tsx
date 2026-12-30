@@ -2,13 +2,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import type { DashboardOutletContext } from '../DashboardLayout/util';
 import AddDriverModal from './AddDriverModal';
+import DriverActionsMenu from './DriverActionsMenu';
 import {
   createOrganizationDriver,
   DEFAULT_RIDER_META,
+  DRIVER_ACTION_PAYLOAD_MAP,
   fetchRidersList,
   formatDriverJoinedDate,
   getDriverStatusClass,
+  reviewDriverProfile,
   type AddDriverFormValues,
+  type DriverActionType,
   type Rider,
   type RiderListMeta,
 } from './util';
@@ -26,6 +30,8 @@ export default function DriversEmptyState() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string>('');
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
+  const [actionDriverUid, setActionDriverUid] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string>('');
 
   const loadRiders = useCallback(async (targetPage: number) => {
     setIsLoading(true);
@@ -50,6 +56,24 @@ export default function DriversEmptyState() {
     setPage(1);
     await loadRiders(1);
     void context?.refreshChecks();
+  };
+
+  const handleDriverAction = async (rider: Rider, action: DriverActionType) => {
+    setActionError('');
+    setActionDriverUid(rider.uid);
+    try {
+      await reviewDriverProfile(rider.uid, DRIVER_ACTION_PAYLOAD_MAP[action]);
+      await loadRiders(page);
+      void context?.refreshChecks();
+    } catch (err) {
+      setActionError(
+        err instanceof Error
+          ? err.message
+          : `Unable to ${action} driver profile.`
+      );
+    } finally {
+      setActionDriverUid(null);
+    }
   };
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -128,6 +152,33 @@ export default function DriversEmptyState() {
         </div>
       </div>
 
+      {actionError && (
+        <div
+          style={{
+            padding: '0.65rem 2rem',
+            backgroundColor: '#fef2f2',
+            borderBottom: '1px solid #fee2e2',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '1rem',
+          }}
+        >
+          <span style={{ fontSize: '0.8125rem', color: '#dc2626' }}>{actionError}</span>
+          <button
+            type="button"
+            className="icon-btn red"
+            onClick={() => setActionError('')}
+            aria-label="Dismiss error"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      )}
+
       {isLoading ? (
         <div className="empty-state">
           <p className="empty-subtitle" style={{ marginBottom: 0 }}>
@@ -195,12 +246,13 @@ export default function DriversEmptyState() {
                 <th>Status</th>
                 <th>Trips</th>
                 <th>Joined</th>
+                <th style={{ width: '64px', textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {filteredRiders.length === 0 ? (
                 <tr>
-                  <td colSpan={5} style={{ textAlign: 'center', color: '#6b7280', padding: '2rem' }}>
+                  <td colSpan={6} style={{ textAlign: 'center', color: '#6b7280', padding: '2rem' }}>
                     No drivers match "{searchQuery}".
                   </td>
                 </tr>
@@ -216,6 +268,13 @@ export default function DriversEmptyState() {
                     </td>
                     <td style={{ fontWeight: 500 }}>{rider.trips}</td>
                     <td style={{ color: '#6b7280' }}>{formatDriverJoinedDate(rider.createdAt)}</td>
+                    <td style={{ textAlign: 'right' }}>
+                      <DriverActionsMenu
+                        rider={rider}
+                        isBusy={actionDriverUid === rider.uid}
+                        onAction={(target, action) => void handleDriverAction(target, action)}
+                      />
+                    </td>
                   </tr>
                 ))
               )}

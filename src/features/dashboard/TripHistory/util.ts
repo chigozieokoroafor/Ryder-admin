@@ -150,3 +150,48 @@ export async function fetchEndedTrips({
     meta: response?.data?.meta ?? DEFAULT_ENDED_TRIPS_META,
   };
 }
+
+export interface EndedTripsCountResponse {
+  status: string;
+  data: {
+    totalEndedTrips: number;
+  };
+  message: string;
+}
+
+export async function fetchEndedTripsCount(): Promise<number> {
+  const response = await apiRequest<EndedTripsCountResponse>(
+    '/api/organization/trips/metrics/ended-count',
+    { method: 'GET' }
+  );
+
+  const count = response?.data?.totalEndedTrips;
+  return typeof count === 'number' && !Number.isNaN(count) ? count : 0;
+}
+
+export interface TotalAccruedMetricsData {
+  totalAmountAccrued: number;
+  grossTripRevenue: number;
+  walletBalance: number;
+  currency: string;
+}
+
+export interface TotalAccruedMetricsResponse {
+  status: string;
+  data: TotalAccruedMetricsData;
+  message: string;
+}
+
+export async function fetchTotalAmountAccrued(): Promise<TotalAccruedMetricsData> {
+  const response = await apiRequest<TotalAccruedMetricsResponse>(
+    '/api/organization/trips/metrics/total-accrued',
+    { method: 'GET' }
+  );
+
+  return {
+    totalAmountAccrued: Number(response?.data?.totalAmountAccrued) || 0,
+    grossTripRevenue: Number(response?.data?.grossTripRevenue) || 0,
+    walletBalance: Number(response?.data?.walletBalance) || 0,
+    currency: response?.data?.currency || 'NGN',
+  };
+}

@@ -27,6 +27,12 @@
   letter-spacing: 0.5px;
 }
 
+.navbar-logo-img {
+  height: 28px;
+  width: auto;
+  display: block;
+}
+
 .nav-right {
   font-size: 0.85rem;
   color: rgba(255, 255, 255, 0.9);

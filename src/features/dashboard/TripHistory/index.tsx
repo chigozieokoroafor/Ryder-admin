@@ -3,9 +3,12 @@ import TripDetailPanel from '../TripDetailPanel';
 import {
   DEFAULT_ENDED_TRIPS_META,
   fetchEndedTrips,
+  fetchEndedTripsCount,
+  fetchTotalAmountAccrued,
   mergeUniqueEndedTrips,
   type EndedTripsMeta,
   type HistoryTrip,
+  type TotalAccruedMetricsData,
 } from './util';
 
 const ENDED_TRIPS_PAGE_LIMIT = 10;
@@ -13,6 +16,8 @@ const ENDED_TRIPS_PAGE_LIMIT = 10;
 export default function TripHistory() {
   const [historyTrips, setHistoryTrips] = useState<HistoryTrip[]>([]);
   const [meta, setMeta] = useState<EndedTripsMeta>(DEFAULT_ENDED_TRIPS_META);
+  const [totalEndedTrips, setTotalEndedTrips] = useState<number | null>(null);
+  const [accruedMetrics, setAccruedMetrics] = useState<TotalAccruedMetricsData | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
@@ -62,6 +67,16 @@ export default function TripHistory() {
 
   useEffect(() => {
     void loadFirstPage();
+    void fetchEndedTripsCount()
+      .then((count) => setTotalEndedTrips(count))
+      .catch((err) => {
+        console.error('Failed to fetch ended trips count:', err);
+      });
+    void fetchTotalAmountAccrued()
+      .then((metrics) => setAccruedMetrics(metrics))
+      .catch((err) => {
+        console.error('Failed to fetch total amount accrued:', err);
+      });
   }, [loadFirstPage]);
 
   useEffect(() => {
@@ -82,16 +97,11 @@ export default function TripHistory() {
     return () => observer.disconnect();
   }, [loadNextPage, meta.isLastPage, meta.nextPage, historyTrips.length]);
 
-  const totalTrips = meta.totalCount;
-  const hasRevenueData = historyTrips.some((t) => t.revenueAmount !== null);
+  const totalTrips = (totalEndedTrips ?? meta.totalCount).toLocaleString();
   const totalRevenue =
-    historyTrips.length === 0
-      ? '₦0'
-      : hasRevenueData
-        ? `₦${historyTrips
-            .reduce((sum, t) => sum + (t.revenueAmount ?? 0), 0)
-            .toLocaleString()}`
-        : '₦0';
+    accruedMetrics !== null
+      ? `₦${accruedMetrics.totalAmountAccrued.toLocaleString()}`
+      : '₦0';
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredTrips = normalizedQuery

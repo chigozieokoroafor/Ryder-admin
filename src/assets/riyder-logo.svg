@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 218 74" fill="none">
+  <!-- r -->
+  <path d="M3 58V20M11 58V20" stroke="#FFFFFF" stroke-width="4.2" />
+  <path d="M11 40C11 29 19 22 30 22M11 50C11 36 19 30 30 30" stroke="#FFFFFF" stroke-width="4.2" />
+
+  <!-- i -->
+  <circle cx="40.5" cy="9" r="5" stroke="#FFFFFF" stroke-width="4.2" />
+  <path d="M36.5 58V20M44.5 58V20" stroke="#FFFFFF" stroke-width="4.2" />
+
+  <!-- y -->
+  <path d="M52 20L71 53M60.5 20L75 45.5" stroke="#FFFFFF" stroke-width="4.2" />
+  <path d="M84.5 20L59 72M93 20L67.5 72" stroke="#FFFFFF" stroke-width="4.2" />
+
+  <!-- d -->
+  <path d="M126 58V22C126 14 123 9 119 6M134 58V22C134 14 131 9 127 6" stroke="#FFFFFF" stroke-width="4.2" />
+  <path d="M126 22H101V56H126M119 29H108V49H119" stroke="#FFFFFF" stroke-width="4.2" />
+
+  <!-- e -->
+  <path d="M145 22V56C145 64 148 69 152 72M153 22V56C153 64 156 69 160 72" stroke="#FFFFFF" stroke-width="4.2" />
+  <path d="M145 22H179V56H153M153 29H171V49H160" stroke="#FFFFFF" stroke-width="4.2" />
+
+  <!-- r -->
+  <path d="M189 58V20M197 58V20" stroke="#FFFFFF" stroke-width="4.2" />
+  <path d="M197 40C197 29 205 22 216 22M197 50C197 36 205 30 216 30" stroke="#FFFFFF" stroke-width="4.2" />
+</svg>
